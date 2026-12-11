@@ -62,6 +62,8 @@ class Settings(BaseSettings):
     ai_timeout_seconds: float = 20.0
     ai_max_tool_rounds: int = 4
     ai_max_output_tokens: int = 800
+    # 每客户端 IP 每分钟最多 AI 请求数；0 表示不限制
+    ai_rate_limit_per_minute: int = 60
 
     @property
     def ai_configured(self) -> bool:

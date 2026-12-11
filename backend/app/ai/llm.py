@@ -15,11 +15,24 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.logging import get_logger
 from .tools import REGISTRY, run_tool
+
+logger = get_logger("ai.llm")
 
 
 class LLMError(RuntimeError):
     pass
+
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """拒绝跟随重定向：urllib 转发的 302 会带上 Authorization，导致 Key 泄露到其他主机。"""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: D401
+        return None
+
+
+_opener = urllib.request.build_opener(_NoRedirectHandler())
 
 
 def tool_specs() -> list[dict]:
@@ -66,13 +79,19 @@ def _post_chat(payload: dict) -> dict:
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=settings.ai_timeout_seconds) as resp:
+        with _opener.open(req, timeout=settings.ai_timeout_seconds) as resp:
             return json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
-        body = e.read().decode("utf-8", "ignore")[:300]
-        raise LLMError(f"模型接口返回 {e.code}: {body}") from e
+        # 上游错误体只写服务端日志，不回显给客户端（可能含供应商内部信息）
+        detail = e.read().decode("utf-8", "ignore")[:300]
+        logger.warning("llm http error status=%s body=%s", e.code, detail)
+        raise LLMError(f"模型接口返回 {e.code}") from e
     except (urllib.error.URLError, TimeoutError, OSError) as e:
-        raise LLMError(f"无法连接模型服务：{e}") from e
+        logger.warning("llm request failed: %s", e)
+        raise LLMError("无法连接模型服务") from e
+    except ValueError as e:  # 响应不是合法 JSON
+        logger.warning("llm response is not valid json: %s", e)
+        raise LLMError("模型响应格式异常") from e
 
 
 def _extract_tool_calls(message: dict) -> list[dict]:
@@ -108,8 +127,9 @@ def chat(db: Session, message: str) -> dict:
         resp = _post_chat(payload)
         try:
             choice = resp["choices"][0]["message"]
-        except (KeyError, IndexError) as e:
-            raise LLMError(f"模型响应结构异常：{str(resp)[:200]}") from e
+        except (KeyError, IndexError, TypeError) as e:
+            logger.warning("llm response structure unexpected: %s", str(resp)[:200])
+            raise LLMError("模型响应结构异常") from e
 
         calls = _extract_tool_calls(choice)
         if not calls:

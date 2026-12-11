@@ -4,8 +4,11 @@ from __future__ import annotations
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.logging import get_logger
 from . import rules
 from .llm import LLMError, chat as llm_chat
+
+logger = get_logger("ai.service")
 
 # 明显需要语义理解/综合分析的意图：即使含“恢复/状态”等关键词，也优先交给大模型
 ANALYSIS_HINTS = (
@@ -34,10 +37,11 @@ def _llm_response(db: Session, message: str, fallback_rule) -> dict:
             "degraded": False,
         }
     except LLMError as e:
+        logger.warning("llm degraded to rule mode: %s", e)
         base = fallback_rule.to_dict() if fallback_rule else {}
         base.update({
             "mode": "rule",
-            "answer": f"（大模型暂不可用，已切换基础助手模式：{e}）\n\n{base.get('answer', '')}",
+            "answer": f"（大模型暂不可用，已切换基础助手模式）\n\n{base.get('answer', '')}",
             "degraded": True,
         })
         return base
