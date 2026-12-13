@@ -183,3 +183,15 @@ def test_api_flow_and_permissions(client, token, analyst_token):
         headers={"Authorization": f"Bearer {token}"},
     )
     assert r.status_code == 200 and r.json()["status"] == "REVOKED"
+
+
+def test_api_upload_over_limit_returns_422(client, monkeypatch):
+    # max_upload_mb=0 → 任何非空内容即超限，避免测试构造真实 8MB 数据
+    from app.core.config import settings
+    monkeypatch.setattr(settings, "max_upload_mb", 0)
+    r = client.post(
+        "/api/import/official-history",
+        files={"file": ("big.csv", b"x", "text/csv")},
+    )
+    assert r.status_code == 422
+    assert r.json()["code"] == "FILE_TOO_LARGE"

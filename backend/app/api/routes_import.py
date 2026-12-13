@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.core.config import settings
+from app.core.errors import AppError
 from app.db.session import get_db
 from app.ingestion import official_importer as imp
 from app.models.observation import ImportBatch, OfficialMonthlyRecord
