@@ -110,7 +110,7 @@ TideWatch 把 **观测 → 变化识别 → 活动事件 → 时序关系 → �
 | npm | 随 Node 安装（验证 11.19.0） | 必需 |
 | SQLite | Python 内置 | 必需 |
 | Mosquitto | 任意 2.x，默认 1883 | **可选**：仅实时模拟链路与场景演示需要 |
-| 微信开发者工具 | 稳定版 + 测试号 AppID | 仅小程序需要 |
+| 微信开发者工具 | 稳定版 + 开发者 AppID（测试号亦可） | 仅小程序需要 |
 | 浏览器 | 支持 WebGL 的现代浏览器 | 3D 页面需要；不支持时降级 2D 示意 |
 
 ---
@@ -216,8 +216,10 @@ npm run dev        # http://localhost:5173 ，/api 由 Vite 代理到 8000
 ### 6.4 微信小程序
 
 1. 微信开发者工具导入 **`miniprogram/`** 目录（独立工程，不是仓库根）。
-2. AppID 填自己的测试号；`project.private.config.json` 已被 gitignore。
-3. 本地设置勾选「不校验合法域名、web-view、TLS 证书」。
+2. AppID：`project.config.json` 已配置开发用 AppID，可改为自己的 AppID/测试号；
+   `project.private.config.json` 已被 gitignore。
+3. 本地设置勾选「不校验合法域名、web-view、TLS 证书」（`urlCheck` 默认开启，
+   仅本地调试勾选此项，正式发布不受影响）。
 4. 安装类型定义并检查：
 
 ```bash
@@ -231,7 +233,9 @@ npm run wxml:check
 5. 后端地址在 `miniprogram/config/env.ts`：
    - 模拟器：`HOST = '127.0.0.1'`，后端监听 127.0.0.1 即可；
    - 真机调试：改为电脑局域网 IP，后端用 `--host 0.0.0.0`，防火墙放行 8000；
-   - 扫码预览/体验版受测试号域名限制，需要 HTTPS/WSS 与备案域名，**不在当前演示范围**。
+   - 体验版/正式版：自动强制 HTTPS/WSS，需填写 `PROD_DOMAIN` 并在小程序后台
+     配置服务器域名（未填写时启动即报错，杜绝明文上线）；扫码预览受测试号域名
+     限制，**不在当前演示范围**。
 
 ### 6.5 MQTT Broker（可选）
 
