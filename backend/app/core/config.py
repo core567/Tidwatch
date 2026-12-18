@@ -1,6 +1,8 @@
 """应用配置：环境变量 + .env，集中管理，不硬编码密钥。"""
 from __future__ import annotations
 
+import logging
+import secrets
 from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -21,7 +23,7 @@ class Settings(BaseSettings):
     # 留空时使用仓库根 data/tidewatch.db（绝对路径，避免随启动目录漂移）
     database_url: str = ""
 
-    jwt_secret: str = "dev-only-change-me-0123456789abcdef-32bytes"
+    jwt_secret: str = ""
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 720
 
@@ -77,8 +79,25 @@ class Settings(BaseSettings):
         return f"sqlite:///{(DATA_DIR / 'tidewatch.db').as_posix()}"
 
     @property
+    def resolved_jwt_secret(self) -> str:
+        """未配置 JWT_SECRET 时生成随机密钥（进程内固定），避免公开默认密钥被离线伪造。"""
+        global _auto_jwt_secret
+        if self.jwt_secret:
+            return self.jwt_secret
+        if _auto_jwt_secret is None:
+            _auto_jwt_secret = secrets.token_hex(32)
+            logging.getLogger(__name__).warning(
+                "JWT_SECRET 未配置，已生成随机临时密钥（重启后旧 token 全部失效）；"
+                "公网部署请显式配置 >=32 字节随机串"
+            )
+        return _auto_jwt_secret
+
+    @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+
+_auto_jwt_secret: str | None = None
 
 
 settings = Settings()
