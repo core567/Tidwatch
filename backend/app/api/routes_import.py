@@ -54,8 +54,8 @@ async def preview_upload(
     db: Session = Depends(get_db),
     _admin: User = Depends(require_admin),
 ) -> PreviewOut:
-    content = await file.read()
     limit = settings.max_upload_mb * 1024 * 1024
+    content = await file.read(limit + 1)
     if len(content) > limit:
         raise AppError("FILE_TOO_LARGE", f"文件超过 {settings.max_upload_mb}MB 限制", 422)
     batch, _ = imp.preview_import(db, file.filename or "unknown", content, _admin.user_id)

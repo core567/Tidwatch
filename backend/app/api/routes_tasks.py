@@ -272,8 +272,8 @@ async def upload_attachment(
     _user: User = Depends(get_current_user),
 ):
     """巡检照片/图片上传，返回 attachmentId（元数据，供结果回填引用）。"""
-    content = await file.read()
     limit = settings.max_upload_mb * 1024 * 1024
+    content = await file.read(limit + 1)
     if len(content) > limit:
         raise AppError("FILE_TOO_LARGE", f"文件超过 {settings.max_upload_mb}MB", 422)
     allowed = {".jpg", ".jpeg", ".png", ".webp"}

@@ -94,3 +94,20 @@ def test_analyst_can_read_but_admin_only_is_for_write_not_needed(client, analyst
         headers={"Authorization": f"Bearer {analyst_token}"},
     )
     assert r.status_code == 200
+
+
+def test_upload_over_limit_422_without_write(client, token, tmp_upload, monkeypatch):
+    # max_upload_mb=0 → 任何非空内容即超限；read 仅取 limit+1 字节，超限时不落盘
+    from pathlib import Path
+    from app.core.config import settings
+    monkeypatch.setattr(settings, "max_upload_mb", 0)
+    png = b"\x89PNG\r\n\x1a\n" + b"0" * 2048
+    r = client.post(
+        "/api/inspection-tasks/uploads",
+        files={"file": ("big.png", png, "image/png")},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert r.status_code == 422
+    assert r.json()["code"] == "FILE_TOO_LARGE"
+    upload_dir = Path(settings.upload_dir)
+    assert not upload_dir.exists() or len(list(upload_dir.iterdir())) == 0
